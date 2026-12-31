@@ -4,12 +4,11 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Write};
 use std::str::FromStr;
-use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Result};
-use esp_idf_hal::peripheral;
+use esp_idf_hal::modem::Modem;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use serde::{Deserialize, Serialize};
 
@@ -34,9 +33,6 @@ use esp_idf_hal::peripherals::Peripherals;
 
 use esp32_sdcard::*;
 
-mod readdir;
-use readdir::Files;
-
 fn main() -> Result<()> {
     esp_idf_sys::link_patches();
 
@@ -54,7 +50,7 @@ fn main() -> Result<()> {
         d3: peripherals.pins.gpio13,
     };
 
-    let sd = Arc::new(SdmmcCard::new(pins)?);
+    let sd = SdmmcCard::new(pins)?;
     let size = sd.size();
     let read_block_len = sd.read_block_len();
     info!(
@@ -182,9 +178,13 @@ fn file_size(name: &str) -> Result<Response> {
 }
 
 fn files() -> Result<Response> {
-    let files: Vec<String> = Files::new("/sd/data")?
-        .filter(|file| !file.starts_with('.'))
-        .collect();
+    let mut files = Vec::new();
+    for entry in fs::read_dir("/sd/data")? {
+        let name = entry?.file_name().to_string_lossy().into_owned();
+        if !name.starts_with('.') {
+            files.push(name);
+        }
+    }
     Ok(Response::fixed_string(
         200,
         None,
@@ -274,9 +274,7 @@ fn load_wifi_config() -> Result<WifiConfig> {
     Ok(config)
 }
 
-fn wifi(
-    modem: impl peripheral::Peripheral<P = esp_idf_hal::modem::Modem> + 'static,
-) -> Result<BlockingWifi<EspWifi<'static>>> {
+fn wifi(modem: Modem<'static>) -> Result<BlockingWifi<EspWifi<'static>>> {
     let config = load_wifi_config()?;
     println!("{:?}", config);
 
@@ -285,17 +283,19 @@ fn wifi(
     let mut driver = WifiDriver::new(modem, sysloop.clone(), None)?;
 
     driver.set_configuration(&wifi::Configuration::Client(WifiClientConfiguration {
-        ssid: heapless::String::from_str(&config.ssid).unwrap(),
-        password: heapless::String::from_str(&config.pw).unwrap(),
+        ssid: heapless::String::from_str(&config.ssid)
+            .map_err(|_| anyhow!("ssid in wifi.ron is too long"))?,
+        password: heapless::String::from_str(&config.pw)
+            .map_err(|_| anyhow!("pw in wifi.ron is too long"))?,
         ..Default::default()
     }))?;
 
     let sta_netif = EspNetif::new_with_conf(&NetifConfiguration {
-        ip_configuration: IpConfiguration::Client(IpClientConfiguration::DHCP(
+        ip_configuration: Some(IpConfiguration::Client(IpClientConfiguration::DHCP(
             DHCPClientSettings {
                 hostname: Some("fileserver".try_into().unwrap()),
             },
-        )),
+        ))),
         ..NetifStack::Sta.default_configuration()
     })?;
     let ap_netif = EspNetif::new(NetifStack::Ap)?;

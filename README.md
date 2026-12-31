@@ -15,14 +15,14 @@ For the build process the pure cargo approach with [esp-idf-sys](https://crates.
 There is a tight dependency between the ESP-IDF version and the version of the Rust wrappers [esp-idf-sys](https://crates.io/crates/esp-idf-sys), [esp-idf-svc](https://crates.io/crates/esp-idf-svc) and [esp-idf-hal](https://crates.io/crates/esp-idf-hal).
 To achieve reproducible builds the ESP-IDF version is fixed to a Tag inside [.cargo/config.toml](.cargo/config.toml) and not to a volatile release branch.
 
-## Partion layout
+## Partition layout
 
 The first FAT32 formatted partition will be used.
 Other partitions (non FAT32 partitions and additional FAT32 partitions) will be ignored.
 
 The first FAT32 partition must contain a `config` and a `data` folder.
-The `data` filder will be aviable by the api.
-The `config` folder must contain a `wifi.ron` file with the WLAN credentails:
+The `data` folder will be available by the api.
+The `config` folder must contain a `wifi.ron` file with the WLAN credentials:
 
 ```rust
 (
@@ -32,4 +32,4 @@ pw: "your wlan password",
 
 ```
 
-Last compiled with v1.75.0-nightly.
+Last compiled with v1.98.0-nightly.

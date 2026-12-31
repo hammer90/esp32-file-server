@@ -21,19 +21,19 @@ debug = true # Symbols are nice and they don't increase the size on Flash
 opt-level = "z"
 
 [dependencies]
-anyhow = {version = "1", features = ["backtrace"]}
-log = "0.4"
-esp-idf-sys = { version = "0.34", features = ["binstart"] }
-esp-idf-svc = "0.48"
-esp-idf-hal = "0.43"
-embedded-svc = "0.27"
-embedded-hal = "0.2.7"
+anyhow = "1.0.105"
+embedded-hal = "1.0.0"
+embedded-svc = "0.29.0"
+esp-idf-hal = "0.48.0"
+esp-idf-svc = "0.54.2"
+esp-idf-sys = "0.39.0"
 embeddable_rest_server = { git = "https://github.com/hammer90/embeddable-rest-server" }
 esp32-sdcard = { git = "https://github.com/hammer90/esp32-sdcard" }
-heapless = "0.8"
-ron = "0.8"
-serde = { version = "1", features = ["derive"] }
+heapless = "0.9.4"
+log = "0.4.35"
+ron = "0.12.3"
+serde = { version = "1.0.230", features = ["derive"] }
 
 [build-dependencies]
-embuild = "0.31.4"
-anyhow = "1"
+anyhow = "1.0.105"
+embuild = "0.33.8"

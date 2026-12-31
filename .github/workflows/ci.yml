@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  ESPUP_VERSION: v0.19.0
+  LDPROXY_VERSION: v0.3.2
+  XTENSA_RUST_VERSION: 1.98.0.0
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Not using esp-rs/xtensa-toolchain, its downloads fail now and then and an action cannot be retried
+      - name: Install Rust for Xtensa
+        env:
+          ESPUP_EXPORT_FILE: ${{ runner.temp }}/esp-exports.sh
+        run: |
+          curl -sSfL --retry 5 --retry-all-errors -o "$HOME/.cargo/bin/espup" \
+            "https://github.com/esp-rs/espup/releases/download/$ESPUP_VERSION/espup-x86_64-unknown-linux-gnu"
+          chmod +x "$HOME/.cargo/bin/espup"
+          for attempt in 1 2 3; do
+            rm -rf "$HOME/.rustup/toolchains/esp"
+            espup install --std --targets esp32 --toolchain-version "$XTENSA_RUST_VERSION" --skip-version-parse && break
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::espup install attempt $attempt failed, retrying in 20s"
+            sleep 20
+          done
+          source "$ESPUP_EXPORT_FILE"
+          echo "LIBCLANG_PATH=$LIBCLANG_PATH" >> "$GITHUB_ENV"
+
+      - name: Install ldproxy
+        run: |
+          curl -sSfL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/ldproxy.zip" \
+            "https://github.com/esp-rs/embuild/releases/download/ldproxy-$LDPROXY_VERSION/ldproxy-x86_64-unknown-linux-gnu.zip"
+          unzip "$RUNNER_TEMP/ldproxy.zip" -d "$HOME/.cargo/bin"
+          chmod +x "$HOME/.cargo/bin/ldproxy"
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Check clippy
+        run: cargo clippy --locked -- --deny warnings
+
+      - name: Build
+        run: cargo build --locked

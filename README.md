@@ -1,5 +1,7 @@
 # esp32-file-server
 
+[![CI](https://github.com/hammer90/esp32-file-server/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hammer90/esp32-file-server/actions/workflows/ci.yml)
+
 A demo binary crate for the ESP32 and ESP-IDF, which mounts a SD card and grants access to the stored files via a RESTful API.
 
 ## Hardware
